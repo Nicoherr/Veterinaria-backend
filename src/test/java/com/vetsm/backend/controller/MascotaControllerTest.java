@@ -2,6 +2,8 @@ package com.vetsm.backend.controller;
 
 import java.util.Optional;
 
+import java.util.List;
+
 import com.vetsm.backend.dto.MascotaRequest;
 import com.vetsm.backend.model.Mascota;
 import com.vetsm.backend.model.Usuario;
@@ -21,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -70,5 +73,68 @@ class MascotaControllerTest {
                 () -> mascotaController.obtener(42L, authentication));
 
         assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+    }
+
+    @Test
+    void listarYObtenerMascotasDelUsuarioAutenticado() {
+        String email = "tutor@example.com";
+        Mascota mascota = Mascota.builder().id(7L).nombre("Luna").build();
+        when(authentication.getName()).thenReturn(email);
+        when(mascotaRepository.findAllByUsuarioEmail(email)).thenReturn(List.of(mascota));
+        when(mascotaRepository.findByIdAndUsuarioEmail(7L, email)).thenReturn(Optional.of(mascota));
+
+        assertEquals(List.of(mascota), mascotaController.listar(authentication));
+        assertSame(mascota, mascotaController.obtener(7L, authentication));
+    }
+
+    @Test
+    void actualizarMascotaPropiaGuardaLosDatosActualizados() {
+        String email = "tutor@example.com";
+        Mascota mascota = Mascota.builder().id(7L).nombre("Luna").build();
+        MascotaRequest request = new MascotaRequest();
+        request.setNombre(" Nala ");
+        request.setTipo(" Perro ");
+        request.setRaza("Mestiza");
+        request.setEdad(3);
+        request.setMicrochip("CHIP456");
+        when(authentication.getName()).thenReturn(email);
+        when(mascotaRepository.findByIdAndUsuarioEmail(7L, email)).thenReturn(Optional.of(mascota));
+        when(mascotaRepository.save(mascota)).thenReturn(mascota);
+
+        Mascota response = mascotaController.actualizar(7L, request, authentication);
+
+        assertSame(mascota, response);
+        assertEquals("Nala", response.getNombre());
+        assertEquals("Perro", response.getTipo());
+        assertEquals("Mestiza", response.getRaza());
+        assertEquals(3, response.getEdad());
+        assertEquals("CHIP456", response.getMicrochip());
+        verify(mascotaRepository).save(mascota);
+    }
+
+    @Test
+    void eliminarMascotaPropiaDevuelveNoContent() {
+        String email = "tutor@example.com";
+        Mascota mascota = Mascota.builder().id(7L).build();
+        when(authentication.getName()).thenReturn(email);
+        when(mascotaRepository.findByIdAndUsuarioEmail(7L, email)).thenReturn(Optional.of(mascota));
+
+        var response = mascotaController.eliminar(7L, authentication);
+
+        assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
+        verify(mascotaRepository).delete(mascota);
+    }
+
+    @Test
+    void crearMascotaSinUsuarioRegistradoRespondeNoAutorizado() {
+        when(authentication.getName()).thenReturn("missing@example.com");
+        when(usuarioRepository.findByEmail("missing@example.com")).thenReturn(Optional.empty());
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> mascotaController.crear(new MascotaRequest(), authentication));
+
+        assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+        verify(mascotaRepository, never()).save(any());
     }
 }

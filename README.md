@@ -112,6 +112,8 @@ Flyway aplica las migraciones de `src/main/resources/db/migration` al iniciar. N
 
 Las pruebas de integración usan el perfil `test` y también requieren MySQL local. Inicia el servicio con `docker compose up -d mysql` y luego ejecuta `./mvnw test` desde la raíz del backend. La suite combina pruebas de integración con Spring y pruebas unitarias de controladores con Mockito. No se usa H2.
 
+Para ejecutar las pruebas y generar el informe JaCoCo, ejecuta `./mvnw clean verify`. El informe HTML queda en `target/site/jacoco/index.html` y el informe XML en `target/site/jacoco/jacoco.xml`.
+
 ## Endpoints de la API
 
 | Método | Ruta | Acceso | Descripción |
